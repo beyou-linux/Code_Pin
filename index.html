@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#185FA5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="CodePin">
+<title>CodePin</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f0f4f8; min-height: 100vh; }
+
+  .screen { display: none; flex-direction: column; min-height: 100vh; }
+  .screen.active { display: flex; }
+
+  /* Header */
+  .header { background: #185FA5; color: white; padding: 16px 20px; display: flex; align-items: center; gap: 12px; }
+  .header h1 { font-size: 20px; font-weight: 600; flex: 1; }
+  .btn-settings { background: none; border: none; color: white; font-size: 24px; cursor: pointer; padding: 4px; }
+  .btn-back { background: none; border: none; color: white; font-size: 22px; cursor: pointer; padding: 4px; }
+
+  /* Écran accueil */
+  .home-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 24px; gap: 24px; }
+  .date-label { font-size: 15px; color: #5F5E5A; font-weight: 500; }
+  .code-card { background: white; border-radius: 20px; padding: 40px 48px; text-align: center; box-shadow: 0 4px 24px rgba(24,95,165,0.12); width: 100%; max-width: 340px; }
+  .code-label { font-size: 13px; color: #888780; margin-bottom: 12px; letter-spacing: 0.05em; text-transform: uppercase; }
+  .code-value { font-size: 64px; font-weight: 700; letter-spacing: 12px; color: #185FA5; font-variant-numeric: tabular-nums; }
+  .code-value.loading { color: #B5D4F4; font-size: 40px; letter-spacing: 4px; }
+  .agent-info { background: white; border-radius: 12px; padding: 16px 20px; width: 100%; max-width: 340px; }
+  .agent-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 0.5px solid #f0f0f0; font-size: 14px; }
+  .agent-row:last-child { border-bottom: none; }
+  .agent-row span:first-child { color: #888780; }
+  .agent-row span:last-child { font-weight: 500; color: #2C2C2A; }
+  .btn-refresh { background: #185FA5; color: white; border: none; border-radius: 12px; padding: 14px 32px; font-size: 16px; font-weight: 600; cursor: pointer; width: 100%; max-width: 340px; }
+  .btn-refresh:active { background: #0C447C; }
+  .not-configured { text-align: center; color: #888780; font-size: 15px; padding: 20px; }
+  .not-configured strong { display: block; color: #2C2C2A; font-size: 17px; margin-bottom: 8px; }
+
+  /* Écran paramètres */
+  .settings-body { flex: 1; padding: 24px 20px; display: flex; flex-direction: column; gap: 20px; }
+  .field-group { background: white; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 13px; color: #888780; font-weight: 500; letter-spacing: 0.03em; }
+  .field input { border: 1.5px solid #D3D1C7; border-radius: 10px; padding: 12px 14px; font-size: 18px; font-weight: 500; color: #2C2C2A; width: 100%; outline: none; -webkit-appearance: none; }
+  .field input:focus { border-color: #185FA5; }
+  .btn-save { background: #185FA5; color: white; border: none; border-radius: 12px; padding: 16px; font-size: 17px; font-weight: 600; cursor: pointer; width: 100%; }
+  .btn-save:active { background: #0C447C; }
+  .settings-note { font-size: 13px; color: #888780; text-align: center; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<!-- ÉCRAN ACCUEIL -->
+<div id="screen-home" class="screen active">
+  <div class="header">
+    <h1>Code PIN du jour</h1>
+    <button class="btn-settings" onclick="goSettings()" title="Paramètres">&#9881;</button>
+  </div>
+  <div class="home-body">
+    <div class="date-label" id="date-display"></div>
+    <div class="code-card">
+      <div class="code-label">Code confidentiel</div>
+      <div class="code-value" id="code-display">----</div>
+    </div>
+    <div class="agent-info" id="agent-info" style="display:none">
+      <div class="agent-row"><span>Matricule</span><span id="info-matricule">-</span></div>
+      <div class="agent-row"><span>Exploitant</span><span id="info-exploitant">-</span></div>
+      <div class="agent-row"><span>Clé de calcul</span><span id="info-cle">-</span></div>
+    </div>
+    <div class="not-configured" id="not-configured" style="display:none">
+      <strong>Paramètres manquants</strong>
+      Configurez votre matricule et vos codes via le bouton &#9881;
+    </div>
+    <button class="btn-refresh" onclick="refreshCode()">&#8635; Actualiser</button>
+  </div>
+</div>
+
+<!-- ÉCRAN PARAMÈTRES -->
+<div id="screen-settings" class="screen">
+  <div class="header">
+    <button class="btn-back" onclick="goHome()">&#8592;</button>
+    <h1>Paramètres</h1>
+  </div>
+  <div class="settings-body">
+    <div class="field-group">
+      <div class="field">
+        <label>MATRICULE AGENT</label>
+        <input type="number" id="input-matricule" placeholder="ex: 12345" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label>CODE EXPLOITANT</label>
+        <input type="number" id="input-exploitant" placeholder="ex: 1" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label>CLÉ DE CALCUL</label>
+        <input type="number" id="input-cle" placeholder="ex: 42" inputmode="numeric">
+      </div>
+    </div>
+    <button class="btn-save" onclick="saveSettings()">Enregistrer</button>
+    <p class="settings-note">Ces informations sont stockées uniquement sur votre téléphone.</p>
+  </div>
+</div>
+
+<script>
+function calculatePinCode(matricule, exploitant, cleDeCalcul) {
+  var dateRef = new Date(1997, 0, 1);
+  var now = new Date();
+  var utcNow = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  var utcRef = Date.UTC(1997, 0, 1);
+  var days = Math.floor((utcNow - utcRef) / 86400000);
+
+  function u16(n) { return ((n % 65536) + 65536) % 65536; }
+
+  var cle = u16(cleDeCalcul);
+  var T = u16((cle + days) * 333);
+  var A = u16(3637 * matricule + 41887 * u16(exploitant));
+
+  var carry = 0;
+  var tours = 1 + (A % 16);
+  for (var i = 1; i <= tours; i++) {
+    var bit = (T >= 32768) ? 1 : 0;
+    T = u16(2 * T + carry);
+    carry = bit;
+  }
+
+  var Torig = u16((cle + days) * 333);
+  var R = u16(Torig + u16(A ^ T));
+
+  var result = 0;
+  for (var j = 0; j < 4; j++) {
+    R = u16(R * 16 + Math.floor(R / 4096));
+    if (R % 16 > 9) R = u16(R - 10);
+    result = result * 10 + (R % 16);
+  }
+
+  return String(result % 10000).padStart(4, '0');
+}
+
+function getDateLabel() {
+  var now = new Date();
+  var jours = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+  var mois = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+  return jours[now.getDay()] + ' ' + now.getDate() + ' ' + mois[now.getMonth()] + ' ' + now.getFullYear();
+}
+
+var DEFAULTS = { matricule: '1', exploitant: '1', cle: '20640' };
+
+function loadSettings() {
+  return {
+    matricule: localStorage.getItem('matricule') || DEFAULTS.matricule,
+    exploitant: localStorage.getItem('exploitant') || DEFAULTS.exploitant,
+    cle: localStorage.getItem('cle') || DEFAULTS.cle
+  };
+}
+
+function refreshCode() {
+  var s = loadSettings();
+  document.getElementById('date-display').textContent = getDateLabel();
+
+  if (!s.matricule || !s.exploitant || !s.cle) {
+    document.getElementById('code-display').textContent = '----';
+    document.getElementById('code-display').className = 'code-value loading';
+    document.getElementById('agent-info').style.display = 'none';
+    document.getElementById('not-configured').style.display = 'block';
+    return;
+  }
+
+  var code = calculatePinCode(parseInt(s.matricule), parseInt(s.exploitant), parseInt(s.cle));
+  document.getElementById('code-display').textContent = code;
+  document.getElementById('code-display').className = 'code-value';
+  document.getElementById('info-matricule').textContent = s.matricule;
+  document.getElementById('info-exploitant').textContent = s.exploitant;
+  document.getElementById('info-cle').textContent = s.cle;
+  document.getElementById('agent-info').style.display = 'block';
+  document.getElementById('not-configured').style.display = 'none';
+}
+
+function saveSettings() {
+  var m = document.getElementById('input-matricule').value.trim();
+  var e = document.getElementById('input-exploitant').value.trim();
+  var c = document.getElementById('input-cle').value.trim();
+  if (!m || !e || !c) { alert('Veuillez remplir tous les champs.'); return; }
+  localStorage.setItem('matricule', m);
+  localStorage.setItem('exploitant', e);
+  localStorage.setItem('cle', c);
+  goHome();
+}
+
+function goSettings() {
+  var s = loadSettings();
+  document.getElementById('input-matricule').value = s.matricule;
+  document.getElementById('input-exploitant').value = s.exploitant;
+  document.getElementById('input-cle').value = s.cle;
+  document.getElementById('screen-home').classList.remove('active');
+  document.getElementById('screen-settings').classList.add('active');
+}
+
+function goHome() {
+  document.getElementById('screen-settings').classList.remove('active');
+  document.getElementById('screen-home').classList.add('active');
+  refreshCode();
+}
+
+refreshCode();
+</script>
+</body>
+</html>
